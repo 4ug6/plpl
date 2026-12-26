@@ -1,0 +1,27 @@
+name: build-apk
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: unzip and build
+        run: |
+          zip=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          [ -n "$zip" ] || { echo "仓库根目录里没有 zip 文件"; exit 1; }
+          rm -rf src && unzip -q "$zip" -d src
+          f=$(find src -path '*/app/build.gradle' | head -n 1)
+          [ -n "$f" ] || { echo "zip 里没有 app/build.gradle"; exit 1; }
+          cd "$(dirname "$(dirname "$f")")"
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: 'src/**/outputs/apk/debug/*.apk'
